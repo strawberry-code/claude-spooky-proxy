@@ -1,0 +1,45 @@
+[Unit]
+Description=Claude Spooky Proxy - Anthropic API local proxy with token tracking
+Documentation=https://github.com/ccavo001/claude-spooky-proxy
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Run as the user who owns ~/.claude — change to your actual username.
+# The proxy must read ~/.claude/projects/**/*.jsonl and write ~/.claude/spooky-proxy-limits.json.
+User=YOUR_USERNAME
+WorkingDirectory=/home/YOUR_USERNAME
+EnvironmentFile=/etc/claude-spooky-proxy/config.env
+
+ExecStart=/usr/local/bin/claude-spooky-proxy
+
+# Restart on failure
+Restart=on-failure
+RestartSec=10s
+
+# Security hardening.
+# ProtectHome=read-only is overridden for ~/.claude by ReadWritePaths below,
+# which is needed to write spooky-proxy-limits.json. %h expands to User's home.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=%h/.claude
+
+# Resource limits
+MemoryMax=256M
+CPUQuota=25%
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=claude-spooky-proxy
+
+# Process management
+KillMode=main
+KillSignal=SIGTERM
+TimeoutStopSec=10s
+
+[Install]
+WantedBy=multi-user.target

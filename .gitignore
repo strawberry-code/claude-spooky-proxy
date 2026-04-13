@@ -1,0 +1,18 @@
+# Build artifacts
+builds/
+*.exe
+
+# Go test cache and coverage
+coverage.out
+coverage.html
+
+# Editor and OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Local config (never commit real credentials)
+*.env
+!deploy/config.env.example

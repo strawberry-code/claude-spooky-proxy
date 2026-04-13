@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.claudeproxy.spooky</string>
+
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/local/bin/claude-spooky-proxy</string>
+	</array>
+
+	<key>RunAtLoad</key>
+	<true/>
+
+	<key>KeepAlive</key>
+	<true/>
+
+	<key>StandardOutPath</key>
+	<string>/Users/USERNAME/Library/Logs/claude-spooky-proxy/proxy.log</string>
+
+	<key>StandardErrorPath</key>
+	<string>/Users/USERNAME/Library/Logs/claude-spooky-proxy/error.log</string>
+
+	<key>EnvironmentVariables</key>
+	<dict>
+		<!-- Change to a meaningful name for this machine (e.g. "laptop", "desktop") -->
+		<key>MACHINE_NAME</key>
+		<string>laptop</string>
+
+		<key>PROXY_PORT</key>
+		<string>8990</string>
+
+		<key>UPSTREAM_URL</key>
+		<string>https://api.anthropic.com</string>
+
+		<!-- Optional: set only if using API key auth (not needed for Claude Max OAuth) -->
+		<!-- <key>ANTHROPIC_API_KEY</key> -->
+		<!-- <string>sk-ant-...</string> -->
+	</dict>
+
+	<key>ThrottleInterval</key>
+	<integer>10</integer>
+
+	<key>ProcessType</key>
+	<string>Standard</string>
+</dict>
+</plist>

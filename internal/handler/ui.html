@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>spooky-proxy</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#111;color:#d0d0d0;font-family:'SF Mono','Fira Code','Cascadia Code',monospace;font-size:13px;padding:24px;max-width:580px;margin:0 auto;line-height:1.5}
+h2{font-size:10px;font-weight:700;color:#555;text-transform:uppercase;letter-spacing:1.5px;margin-bottom:14px}
+.card{background:#1a1a1a;border:1px solid #2a2a2a;border-radius:8px;padding:18px;margin-bottom:12px}
+.header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+.header h1{font-size:15px;font-weight:700;color:#fff;display:flex;align-items:center;gap:8px}
+.status{display:flex;align-items:center;gap:8px;font-size:11px;color:#555}
+.dot{width:7px;height:7px;border-radius:50%;background:#3d9e4a;flex-shrink:0;box-shadow:0 0 6px #3d9e4a88}
+.dot.offline{background:#c0392b;box-shadow:0 0 6px #c0392b88}
+.win{margin-bottom:18px}
+.win:last-child{margin-bottom:0}
+.win-row{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px}
+.win-name{color:#aaa;font-size:12px}
+.win-pct{font-weight:700;font-size:13px;color:#5c9cf5}
+.win-pct.warn{color:#e0913a}
+.win-pct.danger{color:#c0392b}
+.win-pct.dim{color:#444;font-style:italic;font-weight:400}
+.bar-bg{background:#222;border-radius:3px;height:5px;margin-bottom:5px;overflow:hidden}
+.bar{height:100%;border-radius:3px;background:#5c9cf5;transition:width .5s ease,background .3s}
+.bar.warn{background:#e0913a}
+.bar.danger{background:#c0392b}
+.win-sub{font-size:11px;color:#555}
+.win-sub.blocked{color:#c0392b;font-weight:600}
+.divider{border:none;border-top:1px solid #222;margin:0 0 14px}
+.row{display:flex;gap:8px;align-items:center}
+input[type=range]{flex:1;accent-color:#5c9cf5;cursor:pointer}
+input[type=number]{background:#222;border:1px solid #333;border-radius:4px;color:#d0d0d0;padding:6px 8px;font-family:inherit;font-size:12px;width:100%;transition:border-color .2s}
+input[type=number]:focus{outline:none;border-color:#5c9cf5}
+label{color:#666;font-size:11px;display:block;margin-bottom:3px}
+btn,button{display:inline-block;background:#2a3f6e;color:#8db4f5;border:1px solid #3a5490;border-radius:4px;padding:7px 14px;font-family:inherit;font-size:12px;cursor:pointer;font-weight:600;transition:background .2s}
+button:hover{background:#3a5490}
+.msg{font-size:11px;margin-top:8px;padding:6px 10px;border-radius:4px;display:none}
+.msg.ok{background:#1a2e1a;color:#4caf50;border:1px solid #2d4a2d;display:block}
+.msg.err{background:#2e1a1a;color:#e57373;border:1px solid #4a2d2d;display:block}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin-bottom:12px}
+.note{color:#555;font-size:11px;margin-bottom:14px;line-height:1.6}
+.note code{background:#222;padding:1px 5px;border-radius:3px;color:#888}
+.all-time{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.stat-box{background:#151515;border:1px solid #222;border-radius:5px;padding:10px}
+.stat-label{font-size:10px;color:#444;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px}
+.stat-val{font-size:14px;font-weight:700;color:#888}
+.tag{font-size:10px;color:#555;background:#1e1e1e;border:1px solid #2a2a2a;border-radius:3px;padding:2px 6px}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🕸 spooky-proxy <span class="tag" id="machine-name">—</span></h1>
+  <div class="status">
+    <div class="dot offline" id="status-dot"></div>
+    <span id="status-text">connecting</span>
+    <span id="refresh-cd" style="color:#333">↻ —</span>
+  </div>
+</div>
+
+<!-- Usage -->
+<div class="card">
+  <h2>Usage</h2>
+  <div id="uncal-warn" style="display:none;background:#2a1f0a;border:1px solid #4a3510;border-radius:4px;padding:8px 10px;margin-bottom:14px;font-size:11px;color:#c0913a">
+    ⚠ Limiti non calibrati — le barre sono vuote. Usa il form Calibrate qui sotto.
+  </div>
+
+  <div class="win">
+    <div class="win-row">
+      <span class="win-name">Session (24h)</span>
+      <span class="win-pct dim" id="pct-session">—</span>
+    </div>
+    <div class="bar-bg"><div class="bar" id="bar-session" style="width:0%"></div></div>
+    <div class="win-sub" id="sub-session">—</div>
+  </div>
+
+  <div class="win">
+    <div class="win-row">
+      <span class="win-name">Week — all models</span>
+      <span class="win-pct dim" id="pct-weekly">—</span>
+    </div>
+    <div class="bar-bg"><div class="bar" id="bar-weekly" style="width:0%"></div></div>
+    <div class="win-sub" id="sub-weekly">—</div>
+  </div>
+
+  <div class="win">
+    <div class="win-row">
+      <span class="win-name">Week — Sonnet only</span>
+      <span class="win-pct dim" id="pct-sonnet">—</span>
+    </div>
+    <div class="bar-bg"><div class="bar" id="bar-sonnet" style="width:0%"></div></div>
+    <div class="win-sub" id="sub-sonnet">—</div>
+  </div>
+</div>
+
+<!-- Totali -->
+<div class="card">
+  <h2>Totals</h2>
+  <div class="all-time">
+    <div class="stat-box"><div class="stat-label">Today</div><div class="stat-val" id="tot-today">—</div></div>
+    <div class="stat-box"><div class="stat-label">All time</div><div class="stat-val" id="tot-alltime">—</div></div>
+  </div>
+</div>
+
+<!-- Token locali — per calibrazione congiunta -->
+<div class="card">
+  <h2>Token locali</h2>
+  <p class="note" style="margin-bottom:10px">
+    Token di questa macchina. Dall'<strong>altra macchina</strong> clicca "Copia curl" e incollalo nel terminale — poi inserisci le % da <code>/usage</code>.
+  </p>
+  <div class="all-time" style="grid-template-columns:1fr 1fr 1fr;margin-bottom:12px">
+    <div class="stat-box">
+      <div class="stat-label">Session</div>
+      <div class="stat-val" id="local-session">—</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Weekly all</div>
+      <div class="stat-val" id="local-weekly">—</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Sonnet</div>
+      <div class="stat-val" id="local-sonnet">—</div>
+    </div>
+  </div>
+  <div style="display:flex;gap:8px">
+    <button onclick="copyTokenParams()">Copia params</button>
+    <button onclick="copyCurl()">Copia curl</button>
+  </div>
+  <div class="msg" id="copy-msg"></div>
+</div>
+
+<!-- Budget threshold -->
+<div class="card">
+  <h2>Budget threshold</h2>
+  <div class="row" style="margin-bottom:10px">
+    <span style="color:#666;font-size:11px;white-space:nowrap">Stop at</span>
+    <input type="range" id="budget-slider" min="1" max="100" value="50"
+      oninput="document.getElementById('budget-val').textContent=this.value+'%'">
+    <span id="budget-val" style="color:#fff;font-weight:700;min-width:38px;text-align:right">50%</span>
+  </div>
+  <button onclick="saveBudget()">Save threshold</button>
+  <div class="msg" id="budget-msg"></div>
+</div>
+
+<!-- Calibrate -->
+<div class="card">
+  <h2>Calibrate</h2>
+  <p class="note">
+    Leggi le % da <code>/usage</code> in Claude Code. Se hai due macchine, inserisci i token remoti da <code>curl http://ALTRA-MACCHINA:8990/stats | jq .stats</code> e prendi i <code>total_tokens</code> di ciascuna finestra.
+  </p>
+
+  <div class="grid2">
+    <div>
+      <label>Session % (da /usage)</label>
+      <input type="number" id="c-session-pct" placeholder="es. 22" min="0" max="100" step="0.1">
+    </div>
+    <div>
+      <label>Session tokens — altra macchina</label>
+      <input type="number" id="c-remote-session" placeholder="0" min="0">
+    </div>
+    <div>
+      <label>Weekly all % (da /usage)</label>
+      <input type="number" id="c-weekly-pct" placeholder="es. 55" min="0" max="100" step="0.1">
+    </div>
+    <div>
+      <label>Weekly tokens — altra macchina</label>
+      <input type="number" id="c-remote-weekly" placeholder="0" min="0">
+    </div>
+    <div>
+      <label>Sonnet % (da /usage)</label>
+      <input type="number" id="c-sonnet-pct" placeholder="es. 6" min="0" max="100" step="0.1">
+    </div>
+    <div>
+      <label>Sonnet tokens — altra macchina</label>
+      <input type="number" id="c-remote-sonnet" placeholder="0" min="0">
+    </div>
+  </div>
+
+  <button onclick="calibrate()">Calibrate</button>
+  <div class="msg" id="calibrate-msg"></div>
+</div>
+
+<script>
+const REFRESH = 10;
+let cd = REFRESH;
+let localTokens = {session: 0, weekly: 0, sonnet: 0};
+
+function fmt(n) {
+  if (!n && n !== 0) return '—';
+  if (n >= 1e9) return (n/1e9).toFixed(2) + 'B';
+  if (n >= 1e6) return (n/1e6).toFixed(1) + 'M';
+  if (n >= 1e3) return (n/1e3).toFixed(0) + 'K';
+  return n.toLocaleString();
+}
+
+function setWindow(barId, pctId, subId, tokens, limit, pct, threshold) {
+  const pctEl = document.getElementById(pctId);
+  const barEl = document.getElementById(barId);
+  const subEl = document.getElementById(subId);
+
+  if (pct === null || pct === undefined) {
+    pctEl.textContent = '—';
+    pctEl.className = 'win-pct dim';
+    barEl.style.width = '0%';
+    barEl.className = 'bar';
+    subEl.textContent = fmt(tokens) + ' tokens' + (limit > 0 ? ' / ' + fmt(limit) + ' limit' : '');
+    subEl.className = 'win-sub';
+    return;
+  }
+
+  const w = Math.min(pct, 100).toFixed(1);
+  const cls = pct >= threshold ? 'danger' : pct >= threshold * 0.8 ? 'warn' : '';
+
+  pctEl.textContent = pct.toFixed(1) + '%';
+  pctEl.className = 'win-pct' + (cls ? ' ' + cls : '');
+  barEl.style.width = w + '%';
+  barEl.className = 'bar' + (cls ? ' ' + cls : '');
+
+  if (pct >= threshold) {
+    subEl.textContent = fmt(tokens) + ' / ' + fmt(limit) + ' — BLOCCATO';
+    subEl.className = 'win-sub blocked';
+  } else {
+    subEl.textContent = fmt(tokens) + ' / ' + fmt(limit);
+    subEl.className = 'win-sub';
+  }
+}
+
+async function fetchStats() {
+  try {
+    const res = await fetch('/stats');
+    if (!res.ok) throw new Error(res.status);
+    const d = await res.json();
+
+    document.getElementById('machine-name').textContent = d.stats.machine_name;
+    document.getElementById('status-dot').className = 'dot';
+    document.getElementById('status-text').textContent = 'online';
+
+    const budget = d.limits?.budget_pct ?? 50;
+    document.getElementById('budget-slider').value = budget;
+    document.getElementById('budget-val').textContent = budget + '%';
+
+    const cal = (d.limits?.weekly_all ?? 0) > 0;
+    document.getElementById('uncal-warn').style.display = cal ? 'none' : 'block';
+
+    setWindow('bar-session','pct-session','sub-session',
+      d.stats.current_session.total_tokens, d.limits?.session, d.usage_pct?.session, budget);
+    setWindow('bar-weekly','pct-weekly','sub-weekly',
+      d.stats.this_week.total_tokens, d.limits?.weekly_all, d.usage_pct?.weekly_all, budget);
+    setWindow('bar-sonnet','pct-sonnet','sub-sonnet',
+      d.stats.this_week_sonnet.total_tokens, d.limits?.weekly_sonnet, d.usage_pct?.weekly_sonnet, budget);
+
+    document.getElementById('tot-today').textContent = fmt(d.stats.today.total_tokens);
+    document.getElementById('tot-alltime').textContent = fmt(d.stats.all_time.total_tokens);
+
+    localTokens = {
+      session: d.stats.current_session.total_tokens,
+      weekly:  d.stats.this_week.total_tokens,
+      sonnet:  d.stats.this_week_sonnet.total_tokens,
+    };
+    document.getElementById('local-session').textContent = fmt(localTokens.session);
+    document.getElementById('local-weekly').textContent  = fmt(localTokens.weekly);
+    document.getElementById('local-sonnet').textContent  = fmt(localTokens.sonnet);
+  } catch {
+    document.getElementById('status-dot').className = 'dot offline';
+    document.getElementById('status-text').textContent = 'offline';
+  }
+}
+
+async function saveBudget() {
+  const pct = document.getElementById('budget-slider').value;
+  try {
+    const res = await fetch('/budget?pct=' + pct, {method:'POST'});
+    if (res.ok) { showMsg('budget-msg','ok','Salvato'); fetchStats(); }
+    else showMsg('budget-msg','err','Errore');
+  } catch(e) { showMsg('budget-msg','err',e.message); }
+}
+
+async function calibrate() {
+  const p = new URLSearchParams({
+    session_pct:       document.getElementById('c-session-pct').value    || '0',
+    weekly_pct:        document.getElementById('c-weekly-pct').value     || '0',
+    weekly_sonnet_pct: document.getElementById('c-sonnet-pct').value     || '0',
+    remote_session:    document.getElementById('c-remote-session').value  || '0',
+    remote_weekly:     document.getElementById('c-remote-weekly').value   || '0',
+    remote_sonnet:     document.getElementById('c-remote-sonnet').value   || '0',
+  });
+  try {
+    const res = await fetch('/calibrate?' + p, {method:'POST'});
+    const data = await res.json();
+    if (res.ok) {
+      showMsg('calibrate-msg','ok',
+        `OK — weekly: ${fmt(data.weekly_all)}, sonnet: ${fmt(data.weekly_sonnet)}, session: ${fmt(data.session)}`);
+      fetchStats();
+    } else {
+      showMsg('calibrate-msg','err', data.error || 'Errore');
+    }
+  } catch(e) { showMsg('calibrate-msg','err',e.message); }
+}
+
+function tokenParams() {
+  return `remote_session=${localTokens.session}&remote_weekly=${localTokens.weekly}&remote_sonnet=${localTokens.sonnet}`;
+}
+
+function copyTokenParams() {
+  navigator.clipboard.writeText(tokenParams())
+    .then(() => showMsg('copy-msg','ok','Params copiati — incollali nel /calibrate dell\'altra macchina'))
+    .catch(e => showMsg('copy-msg','err',e.message));
+}
+
+function copyCurl() {
+  const host = window.location.hostname || 'localhost';
+  const port = window.location.port || '8990';
+  const cmd = `curl -X POST "http://${host}:${port}/calibrate?session_pct=__&weekly_pct=__&weekly_sonnet_pct=__&${tokenParams()}"`;
+  navigator.clipboard.writeText(cmd)
+    .then(() => showMsg('copy-msg','ok','Curl copiato — sostituisci __ con le % da /usage'))
+    .catch(e => showMsg('copy-msg','err',e.message));
+}
+
+function showMsg(id, type, text) {
+  const el = document.getElementById(id);
+  el.textContent = text; el.className = 'msg ' + type;
+  setTimeout(() => { el.style.display = 'none'; }, 6000);
+}
+
+fetchStats();
+setInterval(() => {
+  cd--;
+  document.getElementById('refresh-cd').textContent = '↻ ' + cd + 's';
+  if (cd <= 0) { cd = REFRESH; fetchStats(); }
+}, 1000);
+</script>
+</body>
+</html>
